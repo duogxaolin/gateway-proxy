@@ -1,0 +1,15 @@
+{
+  "name": "gateway-proxy",
+  "version": "1.0.0",
+  "description": "Lightweight HTTP/HTTPS proxy gateway for Docker",
+  "main": "src/proxy.js",
+  "scripts": {
+    "start": "node src/proxy.js"
+  },
+  "keywords": ["proxy", "gateway", "docker", "http", "https"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
+
