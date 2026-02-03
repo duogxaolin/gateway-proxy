@@ -27,21 +27,37 @@ Configure via environment variables:
 | PROXY_HOST | 0.0.0.0 | Host address to bind |
 | PROXY_TIMEOUT | 30000 | Request timeout in milliseconds |
 | LOG_LEVEL | info | Logging level (error, warn, info, debug) |
+| PROXY_USER | (empty) | Username for Basic Auth (optional) |
+| PROXY_PASS | (empty) | Password for Basic Auth (optional) |
 
 Copy `.env.example` to `.env` and modify as needed.
+
+## Authentication
+
+The proxy supports optional Basic Authentication. To enable it, set both `PROXY_USER` and `PROXY_PASS` environment variables. If either is empty, authentication is disabled.
+
+```bash
+# Enable authentication
+PROXY_USER=myuser
+PROXY_PASS=mypassword
+```
 
 ## Usage
 
 Configure your application to use the proxy:
 
 ```bash
-# HTTP proxy
+# Without authentication
 export http_proxy=http://localhost:8080
 export https_proxy=http://localhost:8080
 
+# With authentication
+export http_proxy=http://myuser:mypassword@localhost:8080
+export https_proxy=http://myuser:mypassword@localhost:8080
+
 # Test with curl
 curl -x http://localhost:8080 http://httpbin.org/ip
-curl -x http://localhost:8080 https://httpbin.org/ip
+curl -x http://myuser:mypassword@localhost:8080 https://httpbin.org/ip
 ```
 
 ## Architecture

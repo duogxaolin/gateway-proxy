@@ -7,7 +7,41 @@ const config = {
   port: parseInt(process.env.PROXY_PORT || '8080', 10),
   host: process.env.PROXY_HOST || '0.0.0.0',
   timeout: parseInt(process.env.PROXY_TIMEOUT || '30000', 10),
-  logLevel: process.env.LOG_LEVEL || 'info'
+  logLevel: process.env.LOG_LEVEL || 'info',
+  user: process.env.PROXY_USER || '',
+  pass: process.env.PROXY_PASS || ''
+};
+
+const authEnabled = config.user && config.pass;
+
+const authenticate = (req) => {
+  if (!authEnabled) return true;
+
+  const authHeader = req.headers['proxy-authorization'];
+  if (!authHeader) return false;
+
+  const [scheme, credentials] = authHeader.split(' ');
+  if (scheme.toLowerCase() !== 'basic') return false;
+
+  const decoded = Buffer.from(credentials, 'base64').toString('utf8');
+  const [user, pass] = decoded.split(':');
+
+  return user === config.user && pass === config.pass;
+};
+
+const sendAuthRequired = (res) => {
+  res.writeHead(407, {
+    'Proxy-Authenticate': 'Basic realm="Proxy Authentication Required"',
+    'Content-Type': 'text/plain'
+  });
+  res.end('Proxy Authentication Required');
+};
+
+const sendAuthRequiredSocket = (socket) => {
+  socket.write('HTTP/1.1 407 Proxy Authentication Required\r\n');
+  socket.write('Proxy-Authenticate: Basic realm="Proxy Authentication Required"\r\n');
+  socket.write('\r\n');
+  socket.end();
 };
 
 const log = (level, message) => {
@@ -18,6 +52,11 @@ const log = (level, message) => {
 };
 
 const server = http.createServer((clientReq, clientRes) => {
+  if (!authenticate(clientReq)) {
+    log('warn', `HTTP auth failed from ${clientReq.socket.remoteAddress}`);
+    return sendAuthRequired(clientRes);
+  }
+
   const targetUrl = url.parse(clientReq.url);
   const options = {
     hostname: targetUrl.hostname,
@@ -55,6 +94,11 @@ const server = http.createServer((clientReq, clientRes) => {
 });
 
 server.on('connect', (req, clientSocket, head) => {
+  if (!authenticate(req)) {
+    log('warn', `HTTPS auth failed from ${clientSocket.remoteAddress}`);
+    return sendAuthRequiredSocket(clientSocket);
+  }
+
   const [hostname, port] = req.url.split(':');
   const targetPort = parseInt(port, 10) || 443;
 
@@ -93,6 +137,7 @@ server.on('error', (err) => {
 server.listen(config.port, config.host, () => {
   log('info', `Proxy server running on ${config.host}:${config.port}`);
   log('info', `Timeout: ${config.timeout}ms, Log level: ${config.logLevel}`);
+  log('info', `Authentication: ${authEnabled ? 'enabled' : 'disabled'}`);
 });
 
 process.on('SIGTERM', () => {
